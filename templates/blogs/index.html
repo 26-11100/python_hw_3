@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Blog</h1>
+{% if posts %}
+  {% for post in posts %}
+    <article>
+      <h2>{{ post.title }}</h2>
+      <p>{{ post.text|linebreaks }}</p>
+      <p><small>{{ post.date_added|date:"Y-m-d H:i" }} — {{ post.author.username }}
+      {% if user == post.author %}| <a href="{% url 'blogs:edit_post' post.pk %}">Edit</a>{% endif %}
+      </small></p>
+    </article>
+    <hr>
+  {% endfor %}
+{% else %}
+  <p>No posts yet.</p>
+{% endif %}
+{% endblock %}
