@@ -1,0 +1,125 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK SC}
+\usepackage{geometry}
+\geometry{left=1in, right=1in, top=1in, bottom=1in}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 \ 验 \ 报 \ 告}}\\[1.5cm]
+    {\Large\textbf{课程名称}\quad\underline{\makebox[8cm][c]{Python程序设计}}}\\[0.5cm]
+    {\Large\noindent\makebox[3.2cm][l]{\textbf{项目名称}}\underline{\makebox[8cm][c]{Blog 小项目}}}\\[0.5cm]
+    {\Large\noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}\underline{\makebox[8cm][c]{人工智能学院}}}\\[0.5cm]
+    {\Large\noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}\underline{\makebox[8cm][c]{人工智能}}}\\[0.5cm]
+    {\Large\noindent\makebox[3.2cm][l]{\textbf{指导教师}}\underline{\makebox[8cm][c]{舒婷}}}\\[0.5cm]
+    {\Large\noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}\underline{\makebox[3cm][c]{张炎}}\hspace{0.5cm}\textbf{学号}\underline{\makebox[3cm][c]{2025104058}}}\\[0.5cm]
+    {\Large\noindent\makebox[3.2cm][l]{\textbf{实验时间}}\underline{\makebox[8cm][c]{2026.12}}}\\[0.5cm]
+    {\Large\noindent\makebox[3.2cm][l]{\textbf{提交时间}}\underline{\makebox[8cm][c]{2026.12}}}\\[1.5cm]
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+
+\newpage
+
+\section{Objectives}
+
+本次实验要完成两个练习：
+
+\begin{enumerate}
+  \item \textbf{19-1}：新建 Django 项目 Blog 与应用 blogs，设计模型 BlogPost（title、text、date\_added），创建超级用户在 admin 后台发帖，首页按时间倒序展示，并提供发帖与编辑两个表单；
+  \item \textbf{19-5}：把每篇帖子绑定到具体用户；帖子对所有人公开，但只有注册用户能发帖和编辑，且编辑前必须确认该帖属于当前用户。
+\end{enumerate}
+
+实测环境：Python 3.11.18、Django 5.2.20。代码仓库：
+
+\url{https://github.com/26-11100/python_hw_3}
+
+\section{Overview}
+
+采用 Django 的 MVT 结构，安全边界放在三个位置：
+
+\begin{enumerate}
+  \item[Spot 1] \textbf{模型层}：BlogPost 增加外键 author（on concat delete），Meta.ordering 设为「日期倒序 + 主键倒序」；
+  \item[Spot 2] \textbf{视图层}：new\_post 与 edit\_post 都加 @login\_required；edit\_post 在保存前先判断 request.user 是否等于 post.author，不等直接返回 403；
+  \item[Spot 3] \textbf{表单层}：BlogPostForm 只暴露 title 与 text 两个字段，author 由视图写入，避免用户篡改作者。
+\end{enumerate}
+
+\section{Implementations}
+
+\begin{table}[H]
+\centering
+\caption{项目结构与本人工作}
+\begin{tabular}{lll}
+\toprule
+文件 & 行数 & 职责 \\
+\midrule
+\texttt{blogs/models.py} & 22 & BlogPost 模型（title/text/date\_added/author）\\
+\texttt{blogs/views.py} & 35 & index、new\_post、edit\_post 三个视图\\
+\texttt{blogs/forms.py} & 10 & 发帖与编辑共用的 ModelForm\\
+\texttt{blogs/urls.py} & 10 & 路由 /、/new/、/edit/<id>/\\
+\texttt{blogs/admin.py} & 9 & 注册后台并设置列表展示\\
+\texttt{blogs/tests.py} & 62 & 7 个测试用例\\
+\texttt{templates/} & 5 个模板 & base、index、new\_post、edit\_post、login\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{发帖}：BlogPostForm(request.POST or None)，表单有效时 form.save(commit=False) 先拿到对象，把 post.author = request.user 后再 save。
+
+\textbf{编辑}：get\_object\_or\_404 取帖子，紧接着检查 \texttt{post.author != request.user}，不等就返回 HttpResponseForbidden（403）；相等才绑定表单并保存。
+
+\textbf{首页}：BlogPost.objects.order\_by("-date\_added", "-id")。加 \textbf{-id} 这个第二排序键是排错时补上的——数据库中两篇帖子可能落在同一时间戳（示例里 auto\_now\_add 精度到微秒，理论不会撞，但测试里两个对象在同一事务中创建，结果就出现顺序不确定）。
+
+\textbf{登录}：直接复用 django.contrib.auth 的 login/logout 与 registration/login.html 模板，LOGIN\_URL='login'，LOGIN\_REDIRECT\_URL='blogs:index'。
+
+\section{Results}
+
+\subsection{自动化测试}
+
+\texttt{python manage.py test blogs}：7 个用例全部通过。
+
+\begin{verbatim}
+Found 7 test(s). System check identified no issues (0 silenced).
+Ran 7 tests in 1.856s
+OK
+\end{verbatim}
+
+测试覆盖：首页公开可访问、按时间倒序排列、未登录访问发帖页时 302 跳转到 /accounts/login/、登录用户可发帖且 author 自动为本人、未登录不能编辑、作者可编辑、非作者编辑返回 403 且数据库中标题未被修改。
+
+\subsection{后台与首页}
+
+使用 admin 账号登录 admin 后台并发布 2 篇帖子（"Welcome to my Blog" 与 "Second post"）；访问首页看到两帖按时间倒序展示，每篇下方有作者名，只有作者本人登录时才会出现 Edit 链接。
+
+\section{Discussion}
+
+\subsection{本人贡献}
+
+独立完成 19-1 与 19-5 全部内容：模型、迁移、admin 注册、三个视图、两个模板表单、权限校验、7 个测试与 README；其中 403 判定与表单字段裁剪（author 不暴露）是两条核心安全点，均由本人设计并验证。
+
+\subsection{失败与排错复盘}
+
+\begin{enumerate}
+  \item \textbf{模板找不到}：初跑测试报 TemplateDoesNotExist: blogs/index.html。原因是 settings 里写了 'DIRS': []（单引号），我批量替换时按双引号找，没匹配上；改成 BASE\_DIR/'templates' 后恢复。
+  \item \textbf{时间顺序失败}：test\_index\_shows\_posts\_newest\_first 断言得到 ['First','Second'] 与期望相反。原因是排序只用了 -date\_added，两个对象创建在同一时刻；补上 -id 作为第二排序键后通过。
+\end{enumerate}
+
+\subsection{局限与改进}
+
+\begin{enumerate}
+  \item 没有分页，帖子多了以后首页一次全渲染；
+  \item 只做了服务端表单校验，没有前端提示；
+  \item 未使用 Django 的 Permission 系统，权限判断写在视图里，帖子多了会散落在多个视图；
+  \item 没有任何样式，只是模板骨架。
+\end{enumerate}
+
+\end{document}
